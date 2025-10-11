@@ -1,30 +1,52 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Admin Dashboard - Real-time</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
   <!-- Firebase SDKs (compat for browser HTML) -->
   <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
 
-  <script>
-    const firebaseConfig = {
-      apiKey: "AIzaSyAKm1V5k8GiyXMviVEBv4YUnT04m2DAO_0",
-      authDomain: "snaphat-b7cca.firebaseapp.com",
-      projectId: "snaphat-b7cca",
-      storageBucket: "snaphat-b7cca.firebasestorage.app",
-      messagingSenderId: "550556404003",
-      appId: "1:550556404003:web:4f3264f62a29dfbc162496",
-      measurementId: "G-WMDDTN4S2K"
-    };
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.firestore();
-  </script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAKm1V5k8GiyXMviVEBv4YUnT04m2DAO_0",
+  authDomain: "snaphat-b7cca.firebaseapp.com",
+  projectId: "snaphat-b7cca",
+  storageBucket: "snaphat-b7cca.firebasestorage.app",
+  messagingSenderId: "550556404003",
+  appId: "1:550556404003:web:4f3264f62a29dfbc162496",
+  measurementId: "G-WMDDTN4S2K"
+};
+firebase.initializeApp(firebaseConfig);
+
+document.addEventListener('DOMContentLoaded', () => {
+  const rdb = firebase.database();
+
+  // Admin login using Firebase Auth
+  document.getElementById('adminLoginButton').addEventListener('click', async () => {
+    const username = document.getElementById('adminUsername').value;
+    const password = document.getElementById('adminPassword').value;
+
+    try {
+      await firebase.auth().signInWithEmailAndPassword(username, password);
+      console.log("✅ Admin logged in successfully");
+      document.getElementById('adminLogin').classList.add('hidden');
+      document.getElementById('adminDashboard').classList.remove('hidden');
+
+      // Start your existing realtime listeners
+      startRealtimeListeners();
+    } catch (error) {
+      console.error("❌ Login failed:", error.message);
+      document.getElementById('adminLoginError').classList.remove('hidden');
+    }
+  });
+});
+</script>
 </head>
 <body class="bg-gray-100 p-4 font-sans min-h-screen">
   <!-- Admin Login -->
@@ -50,7 +72,7 @@
   <div id="adminDashboard" class="hidden">
     <!-- Header -->
     <div class="bg-white p-4 rounded-xl shadow mb-4 flex justify-between items-center">
-      <h2 class="text-xl font-bold">Admin Dashboard (Real-time)</h2>
+      <h2 class="text-xl font-bold">Admin Dashboard</h2>
       <div class="flex items-center space-x-4">
         <span id="onlineUsersCount" class="bg-green-100 text-green-800 px-3 py-1 rounded-full flex items-center">
           <span class="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
@@ -60,36 +82,84 @@
       </div>
     </div>
 
+    <!-- Notification Toast -->
+    <div id="notificationToast" class="fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg hidden flex items-center z-50">
+      <span id="notificationMessage">Notification sent successfully!</span>
+      <button id="closeNotification" class="ml-4">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
     <!-- Stats Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+      <!-- Total Users -->
       <div class="bg-white p-4 rounded-xl shadow">
-        <p class="text-gray-500">Total Users</p>
-        <h3 class="text-2xl font-bold" id="totalUsers">0</h3>
+        <div class="flex justify-between items-center">
+          <div>
+            <p class="text-gray-500">Total Users</p>
+            <h3 class="text-2xl font-bold" id="totalUsers">0</h3>
+          </div>
+          <div class="bg-blue-100 p-3 rounded-full">
+            <i class="fas fa-users text-blue-500"></i>
+          </div>
+        </div>
       </div>
+      <!-- Total Deposits -->
       <div class="bg-white p-4 rounded-xl shadow">
-        <p class="text-gray-500">Total Deposits (approved)</p>
-        <h3 class="text-2xl font-bold" id="totalDeposits">₹0</h3>
+        <div class="flex justify-between items-center">
+          <div>
+            <p class="text-gray-500">Total Deposits</p>
+            <h3 class="text-2xl font-bold" id="totalDeposits">₹0</h3>
+          </div>
+          <div class="bg-green-100 p-3 rounded-full">
+            <i class="fas fa-money-bill-wave text-green-500"></i>
+          </div>
+        </div>
       </div>
+      <!-- Total Withdrawals -->
       <div class="bg-white p-4 rounded-xl shadow">
-        <p class="text-gray-500">Total Withdrawals (approved)</p>
-        <h3 class="text-2xl font-bold" id="totalWithdrawals">₹0</h3>
+        <div class="flex justify-between items-center">
+          <div>
+            <p class="text-gray-500">Total Withdrawals</p>
+            <h3 class="text-2xl font-bold" id="totalWithdrawals">₹0</h3>
+          </div>
+          <div class="bg-red-100 p-3 rounded-full">
+            <i class="fas fa-wallet text-red-500"></i>
+          </div>
+        </div>
       </div>
+      <!-- Total Investments -->
       <div class="bg-white p-4 rounded-xl shadow">
-        <p class="text-gray-500">Total Investments</p>
-        <h3 class="text-2xl font-bold" id="totalInvestments">₹0</h3>
+        <div class="flex justify-between items-center">
+          <div>
+            <p class="text-gray-500">Total Investments</p>
+            <h3 class="text-2xl font-bold" id="totalInvestments">₹0</h3>
+          </div>
+          <div class="bg-purple-100 p-3 rounded-full">
+            <i class="fas fa-chart-line text-purple-500"></i>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- Pending Actions -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+      <!-- Pending Deposits -->
       <div class="bg-white p-4 rounded-xl shadow">
-        <h2 class="text-xl font-bold mb-3">Pending Deposit Approvals (<span id="pendingDepositsCount">0</span>)</h2>
+        <h2 class="text-xl font-bold mb-3 flex items-center">
+          <i class="fas fa-clock text-yellow-500 mr-2"></i>
+          Pending Deposit Approvals (<span id="pendingDepositsCount">0</span>)
+        </h2>
         <div id="pendingDepositsList" class="space-y-3">
           <p class="text-gray-500 text-center py-4">No pending deposits</p>
         </div>
       </div>
+      <!-- Pending Withdrawals -->
       <div class="bg-white p-4 rounded-xl shadow">
-        <h2 class="text-xl font-bold mb-3">Pending Withdrawal Requests (<span id="pendingWithdrawalsCount">0</span>)</h2>
+        <h2 class="text-xl font-bold mb-3 flex items-center">
+          <i class="fas fa-clock text-yellow-500 mr-2"></i>
+          Pending Withdrawal Requests (<span id="pendingWithdrawalsCount">0</span>)
+        </h2>
         <div id="pendingWithdrawalsList" class="space-y-3">
           <p class="text-gray-500 text-center py-4">No pending withdrawals</p>
         </div>
@@ -99,7 +169,10 @@
     <!-- All Users -->
     <div class="bg-white p-4 rounded-xl shadow mb-4">
       <div class="flex justify-between items-center mb-3">
-        <h2 class="text-xl font-bold">All Users (<span id="usersCount">0</span>)</h2>
+        <h2 class="text-xl font-bold flex items-center">
+          <i class="fas fa-users text-blue-500 mr-2"></i>
+          All Users (<span id="usersCount">0</span>)
+        </h2>
         <div class="flex space-x-2">
           <input type="text" id="userSearch" placeholder="Search users..." class="border px-3 py-1 rounded">
           <button id="refreshUsers" class="bg-blue-100 text-blue-500 p-2 rounded">
@@ -115,20 +188,19 @@
               <th class="py-2 px-4 text-left">User</th>
               <th class="py-2 px-4 text-left">Email</th>
               <th class="py-2 px-4 text-left">Mobile</th>
-              <th class="py-2 px-4 text-left">Status</th>
               <th class="py-2 px-4 text-left">Online</th>
-              <th class="py-2 px-4 text-left">Last Activity</th>
               <th class="py-2 px-4 text-left">Balance</th>
               <th class="py-2 px-4 text-left">Deposits</th>
               <th class="py-2 px-4 text-left">Withdrawals</th>
               <th class="py-2 px-4 text-left">Invested</th>
               <th class="py-2 px-4 text-left">Referrals</th>
+              <th class="py-2 px-4 text-left">Status</th>
               <th class="py-2 px-4 text-left">Actions</th>
             </tr>
           </thead>
           <tbody id="usersTableBody">
             <tr>
-              <td colspan="13" class="text-center py-4 text-gray-500">Loading users...</td>
+              <td colspan="12" class="text-center py-4 text-gray-500">Loading users...</td>
             </tr>
           </tbody>
         </table>
@@ -137,12 +209,17 @@
         <div class="text-sm text-gray-500" id="usersPaginationInfo">
           Showing 0 to 0 of 0 entries
         </div>
+        <div class="flex space-x-2" id="usersPagination">
+        </div>
       </div>
     </div>
 
     <!-- Recent Transactions -->
     <div class="bg-white p-4 rounded-xl shadow">
-      <h2 class="text-xl font-bold mb-3">Recent Transactions</h2>
+      <h2 class="text-xl font-bold mb-3 flex items-center">
+        <i class="fas fa-exchange-alt text-purple-500 mr-2"></i>
+        Recent Transactions
+      </h2>
       <div class="overflow-x-auto">
         <table class="min-w-full bg-white">
           <thead>
@@ -182,19 +259,26 @@
   </div>
 
   <script>
-    // Simple admin credentials (same as before)
-    const ADMIN_USERNAME = "OurBro9984";
-    const ADMIN_PASSWORD = "Rajabro@&99846";
+    // Admin credentials (unchanged)
+    const ADMIN_USERNAME = "raju7634457@gmail.com";
+    const ADMIN_PASSWORD = "raju7634457@gmail.com";
 
-    // Threshold for considering someone ONLINE (ms) — 2 minutes here
-    const ONLINE_THRESHOLD_MS = 2 * 60 * 1000;
+    // Realtime DB refs
+    let usersRef = null;
+    let presenceRef = null;
+    let depositsRef = null;
+    let withdrawalsRef = null;
+    let investmentsRef = null;
 
-    let usersUnsub = null;
-    let depositsUnsub = null;
-    let withdrawalsUnsub = null;
+    // In-memory caches
+    let usersCache = {}; // { uid: userObj }
+    let presenceCache = {}; // { uid: { online, lastSeen } }
+    let depositsCache = {}; // { id: depositObj }
+    let withdrawalsCache = {}; // { id: withdrawalObj }
+    let investmentsCache = {}; // { id: invObj }
 
     document.addEventListener('DOMContentLoaded', () => {
-      document.getElementById('adminLoginButton').addEventListener('click', async () => {
+      document.getElementById('adminLoginButton').addEventListener('click', () => {
         const username = document.getElementById('adminUsername').value;
         const password = document.getElementById('adminPassword').value;
         if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
@@ -214,7 +298,7 @@
         document.getElementById('adminPassword').value = '';
       });
 
-      document.getElementById('closeDetailModal').addEventListener('click', function() {
+      document.getElementById('closeDetailModal').addEventListener('click', () => {
         document.getElementById('detailModal').classList.add('hidden');
       });
 
@@ -227,372 +311,437 @@
       });
 
       document.getElementById('refreshUsers').addEventListener('click', () => {
-        // If realtime already running, it will update automatically; for manual refresh we can restart listeners
-        stopRealtimeListeners();
-        startRealtimeListeners();
+        // manually re-fetch caches (listeners already in place, but provide convenience)
+        fetchOnceAndRenderAll();
       });
     });
 
-    // Start realtime listeners for users, depositRequests, withdrawalRequests
     function startRealtimeListeners() {
-      // Users realtime
-      usersUnsub = db.collection('users').onSnapshot(snapshot => {
-        const users = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        renderUsers(users);
-        updateSummaryCounts(users);
-      }, err => {
-        console.error('Users snapshot error:', err);
+      // users
+usersRef = rdb.ref('users');
+usersRef.on('value', snap => {
+  usersCache = snap.val() || {};
+  renderUsersTable();
+  renderSummaryCounts();
+
+  // ✅ log caches here
+  console.log('Users cache updated:', usersCache);
+  console.log('Deposits cache:', depositsCache);
+  console.log('Withdrawals cache:', withdrawalsCache);
+  console.log('Investments cache:', investmentsCache);
+});
+
+
+      // presence
+      presenceRef = rdb.ref('presence');
+      presenceRef.on('value', snap => {
+        presenceCache = snap.val() || {};
+        renderPresenceSummary();
+        renderUsersTable(); // update per-row online display
       });
 
-      // Deposit requests realtime
-      depositsUnsub = db.collection('depositRequests').onSnapshot(snapshot => {
-        const deposits = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        renderPendingDeposits(deposits);
-        renderTransactions(deposits, null);
-      }, err => {
-        console.error('Deposits snapshot error:', err);
+      // depositRequests
+      depositsRef = rdb.ref('depositRequests');
+      depositsRef.on('value', snap => {
+        depositsCache = snap.val() || {};
+        renderPendingDeposits();
+        renderTransactionsTable();
+        renderSummaryCounts();
       });
 
-      // Withdrawal requests realtime
-      withdrawalsUnsub = db.collection('withdrawalRequests').onSnapshot(snapshot => {
-        const withdrawals = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        renderPendingWithdrawals(withdrawals);
-        renderTransactions(null, withdrawals);
-      }, err => {
-        console.error('Withdrawals snapshot error:', err);
+      // withdrawalRequests
+      withdrawalsRef = rdb.ref('withdrawalRequests');
+      withdrawalsRef.on('value', snap => {
+        withdrawalsCache = snap.val() || {};
+        renderPendingWithdrawals();
+        renderTransactionsTable();
+        renderSummaryCounts();
       });
+
+      // investments (for totals)
+      investmentsRef = rdb.ref('investments');
+      investmentsRef.on('value', snap => {
+        investmentsCache = snap.val() || {};
+        renderSummaryCounts();
+      });
+
+      // initial fetch (listeners will populate)
+      fetchOnceAndRenderAll();
     }
 
     function stopRealtimeListeners() {
-      if (typeof usersUnsub === 'function') usersUnsub();
-      if (typeof depositsUnsub === 'function') depositsUnsub();
-      if (typeof withdrawalsUnsub === 'function') withdrawalsUnsub();
-      usersUnsub = depositsUnsub = withdrawalsUnsub = null;
-      // Clear UI
-      document.getElementById('usersTableBody').innerHTML = '<tr><td colspan="13" class="text-center py-4 text-gray-500">Realtime stopped.</td></tr>';
+      if (usersRef) usersRef.off();
+      if (presenceRef) presenceRef.off();
+      if (depositsRef) depositsRef.off();
+      if (withdrawalsRef) withdrawalsRef.off();
+      if (investmentsRef) investmentsRef.off();
+      usersCache = {}; presenceCache = {}; depositsCache = {}; withdrawalsCache = {}; investmentsCache = {};
+      // clear UI
+      document.getElementById('usersTableBody').innerHTML = '<tr><td colspan="12" class="text-center py-4 text-gray-500">Realtime stopped.</td></tr>';
       document.getElementById('pendingDepositsList').innerHTML = '<p class="text-gray-500 text-center py-4">Realtime stopped.</p>';
       document.getElementById('pendingWithdrawalsList').innerHTML = '<p class="text-gray-500 text-center py-4">Realtime stopped.</p>';
       document.getElementById('transactionsTableBody').innerHTML = '<tr><td colspan="9" class="text-center py-4 text-gray-500">Realtime stopped.</td></tr>';
+      document.getElementById('totalUsers').textContent = '0';
+      document.getElementById('usersCount').textContent = '0';
+      document.getElementById('onlineCount').textContent = '0';
+      document.getElementById('totalDeposits').textContent = '₹0';
+      document.getElementById('totalWithdrawals').textContent = '₹0';
+      document.getElementById('totalInvestments').textContent = '₹0';
+      document.getElementById('pendingDepositsCount').textContent = '0';
+      document.getElementById('pendingWithdrawalsCount').textContent = '0';
     }
 
-    // Render users table with online/offline calculation & lastActivity
-    function renderUsers(users) {
+    // One-off fetch to ensure UI updates promptly if listeners lag
+function fetchOnceAndRenderAll() {
+  rdb.ref('users').once('value').then(s => { usersCache = s.val() || {}; renderUsersTable(); renderSummaryCounts(); });
+  rdb.ref('presence').once('value').then(s => { presenceCache = s.val() || {}; renderPresenceSummary(); renderUsersTable(); });
+  rdb.ref('depositRequests').once('value').then(s => { depositsCache = s.val() || {}; renderPendingDeposits(); renderTransactionsTable(); renderSummaryCounts(); });
+  rdb.ref('withdrawalRequests').once('value').then(s => { withdrawalsCache = s.val() || {}; renderPendingWithdrawals(); renderTransactionsTable(); renderSummaryCounts(); });
+  rdb.ref('investments').once('value').then(s => { investmentsCache = s.val() || {}; renderSummaryCounts(); });
+
+  // ✅ log all caches once fetched
+  console.log('Users Cache:', usersCache);
+  console.log('Deposits Cache:', depositsCache);
+  console.log('Withdrawals Cache:', withdrawalsCache);
+  console.log('Investments Cache:', investmentsCache);
+}
+
+
+    // Summary: total counts & totals
+    function renderSummaryCounts() {
+      const usersArr = Object.keys(usersCache).map(k => ({ id: k, ...usersCache[k] }));
+      document.getElementById('totalUsers').textContent = usersArr.length;
+      document.getElementById('usersCount').textContent = usersArr.length;
+
+      // total deposits approved
+      const depositsArr = Object.keys(depositsCache).map(k => ({ id: k, ...depositsCache[k] }));
+      const totalDeposits = depositsArr.filter(d => d.status === 'approved').reduce((a,d) => a + Number(d.amount || 0), 0);
+      document.getElementById('totalDeposits').textContent = `₹${totalDeposits}`;
+
+      // total withdrawals approved
+      const wArr = Object.keys(withdrawalsCache).map(k => ({ id: k, ...withdrawalsCache[k] }));
+      const totalWithdrawals = wArr.filter(w => w.status === 'approved').reduce((a,w) => a + Number(w.amount || 0), 0);
+      document.getElementById('totalWithdrawals').textContent = `₹${totalWithdrawals}`;
+
+      // total investments sum
+      const invArr = Object.keys(investmentsCache).map(k => ({ id: k, ...investmentsCache[k] }));
+      const totalInvested = invArr.reduce((a,i) => a + Number(i.amount || 0), 0);
+      document.getElementById('totalInvestments').textContent = `₹${totalInvested}`;
+    }
+
+    // Presence summary
+    function renderPresenceSummary() {
+      const pres = presenceCache || {};
+      let online = 0;
+      Object.keys(pres).forEach(k => {
+        if (pres[k] && pres[k].online) online++;
+      });
+      document.getElementById('onlineCount').textContent = online;
+    }
+
+    // Users table rendering (uses presenceCache to mark online)
+    function renderUsersTable() {
       const tbody = document.getElementById('usersTableBody');
       tbody.innerHTML = '';
+      const usersArr = Object.keys(usersCache).map(k => ({ id: k, ...usersCache[k] }));
 
-      // Count online users
-      const now = Date.now();
-      let onlineCount = 0;
+      // sort alphabetically by username for stable display
+      usersArr.sort((a,b) => (a.username || '').localeCompare(b.username || ''));
 
-      users.forEach(user => {
-        // lastSeen may be a Firestore Timestamp or null
-        let lastSeenMs = 0;
-        if (user.lastSeen && user.lastSeen.seconds) {
-          lastSeenMs = user.lastSeen.seconds * 1000 + Math.floor((user.lastSeen.nanoseconds || 0) / 1000000);
-        } else if (user.lastLogin && user.lastLogin.seconds) {
-          // fallback
-          lastSeenMs = user.lastLogin.seconds * 1000;
-        }
+      if (usersArr.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="12" class="text-center py-4 text-gray-500">No users found.</td></tr>';
+        document.getElementById('usersPaginationInfo').textContent = 'Showing 0 to 0 of 0 entries';
+        return;
+      }
 
-        const isOnline = (now - lastSeenMs) <= ONLINE_THRESHOLD_MS;
-        if (isOnline) onlineCount++;
-
-        const lastActivity = user.lastActivity || '-';
-        const lastSeenDisplay = lastSeenMs ? new Date(lastSeenMs).toLocaleString() : '-';
+      usersArr.forEach(user => {
+        const pres = presenceCache[user.id] || {};
+        const isOnline = !!pres.online;
+        const lastSeenTs = pres.lastSeen || user.lastSeen || user.lastLogin || null;
+        const lastSeenDisplay = lastSeenTs ? new Date(lastSeenTs).toLocaleString() : '-';
 
         const row = document.createElement('tr');
         row.className = 'border-b hover:bg-gray-50';
         row.innerHTML = `
-          <td class="py-3 px-4">${user.id}</td>
+          <td class="py-3 px-4">${escapeHtml(user.id)}</td>
           <td class="py-3 px-4">
             <div class="flex items-center space-x-2">
-              <img src="${user.profileImage || 'https://via.placeholder.com/32'}" alt="${escapeHtml(user.username||'')}" class="w-8 h-8 rounded-full">
+              <img src="${escapeHtml(user.profileImage || 'https://via.placeholder.com/32')}" alt="${escapeHtml(user.username||'')}" class="w-8 h-8 rounded-full">
               <span>${escapeHtml(user.username||'')}</span>
             </div>
           </td>
           <td class="py-3 px-4">${escapeHtml(user.email||'')}</td>
           <td class="py-3 px-4">${escapeHtml(user.mobile||'')}</td>
           <td class="py-3 px-4">
-            <span class="px-2 py-1 rounded-full text-xs ${user.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
-              ${escapeHtml(user.status||'active')}
-            </span>
-          </td>
-          <td class="py-3 px-4">
             <span class="px-2 py-1 rounded-full text-xs ${isOnline ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}">
               ${isOnline ? 'Online' : 'Offline'}
             </span>
-            <div class="text-xs text-gray-500 mt-1">${lastSeenDisplay}</div>
+            <div class="text-xs text-gray-500 mt-1">${escapeHtml(String(lastSeenDisplay))}</div>
           </td>
-          <td class="py-3 px-4 text-sm">
-            <div class="font-medium">${escapeHtml(lastActivity)}</div>
-          </td>
-          <td class="py-3 px-4">₹${(user.balance||0)}</td>
-          <td class="py-3 px-4">₹${(user.deposits||0)}</td>
-          <td class="py-3 px-4">₹${(user.withdrawals||0)}</td>
-          <td class="py-3 px-4">₹${(user.invested||0)}</td>
-          <td class="py-3 px-4">${(user.referralsCount||0)}</td>
+          <td class="py-3 px-4">₹${escapeHtml(String(user.balance||0))}</td>
+          <td class="py-3 px-4">₹${escapeHtml(String(user.deposits||0))}</td>
+          <td class="py-3 px-4">₹${escapeHtml(String(user.withdrawals||0))}</td>
+          <td class="py-3 px-4">₹${escapeHtml(String(user.invested||0))}</td>
+          <td class="py-3 px-4">${escapeHtml(String(user.referralsCount||0))}</td>
           <td class="py-3 px-4">
-            <button class="text-blue-500 hover:text-blue-700 view-user" data-id="${user.id}"><i class="fas fa-eye"></i></button>
+            <span class="px-2 py-1 rounded-full text-xs ${user.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+              ${escapeHtml(user.status || 'active')}
+            </span>
+          </td>
+          <td class="py-3 px-4">
+            <button class="text-blue-500 hover:text-blue-700 view-user" data-id="${escapeHtml(user.id)}">
+              <i class="fas fa-eye"></i>
+            </button>
           </td>
         `;
         tbody.appendChild(row);
       });
 
-      document.getElementById('onlineCount').textContent = onlineCount;
-      document.getElementById('usersCount').textContent = users.length;
-
-      // Attach view-user handlers
+      // attach view handlers
       document.querySelectorAll('.view-user').forEach(btn => {
         btn.onclick = async function() {
-          const userId = this.dataset.id;
-          const doc = await db.collection('users').doc(userId).get();
-          if (!doc.exists) return;
-          const selectedUser = doc.data();
+          const uid = this.dataset.id;
+          const snap = await rdb.ref('users/' + uid).once('value');
+          const su = snap.val() || {};
           document.getElementById('detailContent').innerHTML = `
-            <p><strong>Username:</strong> ${escapeHtml(selectedUser.username||'')}</p>
-            <p><strong>Email:</strong> ${escapeHtml(selectedUser.email||'')}</p>
-            <p><strong>Mobile:</strong> ${escapeHtml(selectedUser.mobile||'-')}</p>
-            <p><strong>Balance:</strong> ₹${selectedUser.balance || 0}</p>
-            <p><strong>Deposits:</strong> ₹${selectedUser.deposits || 0}</p>
-            <p><strong>Withdrawals:</strong> ₹${selectedUser.withdrawals || 0}</p>
-            <p><strong>Invested:</strong> ₹${selectedUser.invested || 0}</p>
-            <p><strong>Referral Earnings:</strong> ₹${selectedUser.referralEarnings || 0}</p>
-            <p><strong>Referrals Count:</strong> ${selectedUser.referralsCount || 0}</p>
-            <p><strong>Has Deposited:</strong> ${selectedUser.hasDeposited ? 'Yes' : 'No'}</p>
-            <p><strong>Referred By:</strong> ${selectedUser.referralBy || '-'}</p>
-            <p><strong>Last Activity:</strong> ${selectedUser.lastActivity || '-'}</p>
-            <p><strong>Last Seen:</strong> ${selectedUser.lastSeen ? new Date(selectedUser.lastSeen.seconds*1000).toLocaleString() : '-'}</p>
-            <h4 class="font-bold mt-4">Investments:</h4>
-            <ul class="list-disc pl-5">
-              ${selectedUser.investments?.map(i => `<li>${escapeHtml(i.plan||'')} - ₹${i.amount} - Status: ${escapeHtml(i.status||'')} - Earned: ₹${i.earned||0}</li>`).join('') || '<li>No investments</li>'}
-            </ul>
-            <h4 class="font-bold mt-4">Transactions:</h4>
-            <ul class="list-disc pl-5">
-              ${selectedUser.transactions?.map(t => `<li>${escapeHtml(t.type||'')} - ₹${t.amount} - ${escapeHtml(t.description||'')} - Status: ${escapeHtml(t.status||'')}</li>`).join('') || '<li>No transactions</li>'}
-            </ul>
+            <p><strong>Username:</strong> ${escapeHtml(su.username||'')}</p>
+            <p><strong>Email:</strong> ${escapeHtml(su.email||'')}</p>
+            <p><strong>Mobile:</strong> ${escapeHtml(su.mobile||'-')}</p>
+            <p><strong>Balance:</strong> ₹${escapeHtml(String(su.balance||0))}</p>
+            <p><strong>Deposits:</strong> ₹${escapeHtml(String(su.deposits||0))}</p>
+            <p><strong>Withdrawals:</strong> ₹${escapeHtml(String(su.withdrawals||0))}</p>
+            <p><strong>Invested:</strong> ₹${escapeHtml(String(su.invested||0))}</p>
+            <p><strong>Referral Earnings:</strong> ₹${escapeHtml(String(su.referralEarnings||0))}</p>
+            <p><strong>Referrals Count:</strong> ${escapeHtml(String(su.referralsCount||0))}</p>
+            <p><strong>Has Deposited:</strong> ${su.hasDeposited ? 'Yes' : 'No'}</p>
+            <p><strong>Referred By:</strong> ${escapeHtml(su.referralBy || '-')}</p>
+            <p><strong>Last Activity:</strong> ${escapeHtml(su.lastActivity || '-')}</p>
+            <p><strong>Last Seen:</strong> ${su.lastSeen ? new Date(su.lastSeen).toLocaleString() : '-'}</p>
           `;
           document.getElementById('detailModal').classList.remove('hidden');
         };
       });
+
+      document.getElementById('usersPaginationInfo').textContent = `Showing 1 to ${usersArr.length} of ${usersArr.length} entries`;
     }
 
-    // Render pending deposits with approve/reject buttons
-    function renderPendingDeposits(allDeposits) {
-      const pendingDeposits = allDeposits.filter(d => d.status === 'pending');
-      document.getElementById('pendingDepositsCount').textContent = pendingDeposits.length;
-      const list = document.getElementById('pendingDepositsList');
-      list.innerHTML = '';
-      if (pendingDeposits.length === 0) {
-        list.innerHTML = '<p class="text-gray-500 text-center py-4">No pending deposits</p>';
+    // Pending deposits rendering and handlers
+    function renderPendingDeposits() {
+      const listEl = document.getElementById('pendingDepositsList');
+      const all = Object.keys(depositsCache).map(k => ({ id: k, ...depositsCache[k] }));
+      const pending = all.filter(d => d.status === 'pending');
+      document.getElementById('pendingDepositsCount').textContent = pending.length;
+      listEl.innerHTML = '';
+      if (pending.length === 0) {
+        listEl.innerHTML = '<p class="text-gray-500 text-center py-4">No pending deposits</p>';
         return;
       }
-      pendingDeposits.forEach(d => {
+      pending.forEach(d => {
         const div = document.createElement('div');
         div.className = 'flex items-center justify-between bg-yellow-50 rounded p-3';
         div.innerHTML = `
           <div>
-            <div class="font-bold text-yellow-700">₹${d.amount} (${escapeHtml(d.username||'')})</div>
-            <div class="text-xs text-gray-600">${d.date} <br>UTR: <span class="font-mono">${escapeHtml(d.utrNumber||'')}</span></div>
-            <div class="text-xs text-gray-600 mt-1">Screenshot: ${d.proofUrl ? `<a href="${d.proofUrl}" target="_blank" class="underline text-blue-700">View</a>` : '-'}</div>
+            <div class="font-bold text-yellow-700">₹${escapeHtml(String(d.amount||0))} (${escapeHtml(d.username||'')})</div>
+            <div class="text-xs text-gray-600">Date: ${escapeHtml(d.date || '')} <br>UTR: <span class="font-mono">${escapeHtml(d.utrNumber || '')}</span></div>
+            <div class="text-xs text-gray-600 mt-1">Screenshot: ${d.proofUrl ? `<a href="${escapeHtml(d.proofUrl)}" target="_blank" class="underline text-blue-700">View</a>` : '-'}</div>
           </div>
           <div class="flex flex-col gap-2">
-            <button class="bg-green-500 text-white px-2 py-1 rounded approve-deposit" data-id="${d.id}">Approve</button>
-            <button class="bg-red-500 text-white px-2 py-1 rounded reject-deposit" data-id="${d.id}">Reject</button>
+            <button class="bg-green-500 text-white px-2 py-1 rounded approve-deposit" data-id="${escapeHtml(d.id)}">Approve</button>
+            <button class="bg-red-500 text-white px-2 py-1 rounded reject-deposit" data-id="${escapeHtml(d.id)}">Reject</button>
           </div>
         `;
-        list.appendChild(div);
+        listEl.appendChild(div);
       });
 
-      // Attach handlers
-      list.querySelectorAll('.approve-deposit').forEach(btn => {
+      // handlers
+      listEl.querySelectorAll('.approve-deposit').forEach(btn => {
         btn.onclick = async function() {
           const id = this.dataset.id;
-          await db.collection('depositRequests').doc(id).update({ status: 'approved' });
-
-          const depDoc = await db.collection('depositRequests').doc(id).get();
-          const dep = depDoc.data();
+          // set status
+          await rdb.ref('depositRequests/' + id + '/status').set('approved');
+          const depSnap = await rdb.ref('depositRequests/' + id).once('value');
+          const dep = depSnap.val();
           if (!dep) return;
-
-          const userRef = db.collection('users').doc(dep.userId);
-          const userSnap = await userRef.get();
-          const userData = userSnap.data() || {};
-          // update user balance & deposits & hasDeposited
-          await userRef.update({
-            balance: (userData.balance || 0) + Number(dep.amount),
-            deposits: (userData.deposits || 0) + Number(dep.amount),
-            hasDeposited: true
+          // update user record: add balance & deposits, mark hasDeposited true
+          const userRef = rdb.ref('users/' + dep.userId);
+          await userRef.transaction(curr => {
+            if (!curr) return curr;
+            curr.balance = (curr.balance || 0) + Number(dep.amount || 0);
+            curr.deposits = (curr.deposits || 0) + Number(dep.amount || 0);
+            if (!curr.hasDeposited) curr.hasDeposited = true;
+            return curr;
           });
 
-          // Mark user's transaction status to approved (if present)
-          const userSnap2 = await userRef.get();
-          let txns = userSnap2.data().transactions || [];
-          const txnIdx = txns.findIndex(t => t.requestId === id);
-          if (txnIdx !== -1) {
-            txns[txnIdx].status = 'approved';
-            await userRef.update({ transactions: txns });
-          }
+          // update user's transactions referencing this requestId (if any)
+          const txRef = rdb.ref('userTransactions/' + dep.userId);
+          txRef.orderByChild('requestId').equalTo(id).once('value').then(snap => {
+            const txs = snap.val() || {};
+            Object.keys(txs).forEach(k => {
+              rdb.ref('userTransactions/' + dep.userId + '/' + k + '/status').set('approved');
+            });
+          });
+
+          // credit referral commission 40% to referralEarnings (not to balance) if ref exists
+          rdb.ref('users/' + dep.userId + '/referralBy').once('value').then(snap => {
+            const refBy = snap.val();
+            if (refBy) {
+              rdb.ref('users').orderByChild('username').equalTo(refBy).once('value').then(rsnap => {
+                if (rsnap.exists()) {
+                  const refId = Object.keys(rsnap.val())[0];
+                  const commission = parseFloat(((Number(dep.amount || 0) * 0.4)).toFixed(2));
+                  rdb.ref('users/' + refId + '/referralEarnings').transaction(v => (v || 0) + commission);
+                  // add transaction for referrer
+                  rdb.ref('userTransactions/' + refId).push({
+                    type: 'referral_commission',
+                    amount: commission,
+                    description: `40% commission from deposit by ${dep.username}`,
+                    date: new Date().toLocaleDateString(),
+                    status: 'completed'
+                  });
+                }
+              });
+            }
+          });
         };
       });
 
-      list.querySelectorAll('.reject-deposit').forEach(btn => {
+      listEl.querySelectorAll('.reject-deposit').forEach(btn => {
         btn.onclick = async function() {
           const id = this.dataset.id;
-          await db.collection('depositRequests').doc(id).update({ status: 'rejected' });
-
-          const depDoc = await db.collection('depositRequests').doc(id).get();
-          const dep = depDoc.data();
+          await rdb.ref('depositRequests/' + id + '/status').set('rejected');
+          const depSnap = await rdb.ref('depositRequests/' + id).once('value');
+          const dep = depSnap.val();
           if (!dep) return;
-
-          const userRef = db.collection('users').doc(dep.userId);
-          const userSnap = await userRef.get();
-          let txns = userSnap.data().transactions || [];
-          const txnIdx = txns.findIndex(t => t.requestId === id);
-          if (txnIdx !== -1) {
-            txns[txnIdx].status = 'rejected';
-            await userRef.update({ transactions: txns });
-          }
+          // mark user's txn as rejected
+          const txRef = rdb.ref('userTransactions/' + dep.userId);
+          txRef.orderByChild('requestId').equalTo(id).once('value').then(snap => {
+            const txs = snap.val() || {};
+            Object.keys(txs).forEach(k => {
+              rdb.ref('userTransactions/' + dep.userId + '/' + k + '/status').set('rejected');
+            });
+          });
         };
       });
     }
 
-    // Render pending withdrawals with approve/reject buttons
-    function renderPendingWithdrawals(allWithdrawals) {
-      const pendingWithdrawals = allWithdrawals.filter(w => w.status === 'pending');
-      document.getElementById('pendingWithdrawalsCount').textContent = pendingWithdrawals.length;
-      const list = document.getElementById('pendingWithdrawalsList');
-      list.innerHTML = '';
-      if (pendingWithdrawals.length === 0) {
-        list.innerHTML = '<p class="text-gray-500 text-center py-4">No pending withdrawals</p>';
+    // Pending withdrawals rendering and handlers
+    function renderPendingWithdrawals() {
+      const listEl = document.getElementById('pendingWithdrawalsList');
+      const all = Object.keys(withdrawalsCache).map(k => ({ id: k, ...withdrawalsCache[k] }));
+      const pending = all.filter(w => w.status === 'pending');
+      document.getElementById('pendingWithdrawalsCount').textContent = pending.length;
+      listEl.innerHTML = '';
+      if (pending.length === 0) {
+        listEl.innerHTML = '<p class="text-gray-500 text-center py-4">No pending withdrawals</p>';
         return;
       }
-      pendingWithdrawals.forEach(w => {
+      pending.forEach(w => {
         const div = document.createElement('div');
         div.className = 'flex items-center justify-between bg-yellow-50 rounded p-3';
         div.innerHTML = `
           <div>
-            <div class="font-bold text-yellow-700">₹${w.amount} (${escapeHtml(w.username||'')})</div>
-            <div class="text-xs text-gray-600">${w.date}</div>
-            ${w.method==="bank"?`<div class="text-xs text-gray-600">A/C: ${escapeHtml(w.accountNumber||'')}, IFSC: ${escapeHtml(w.ifscCode||'')}, Name: ${escapeHtml(w.accountName||'')}</div>`:w.method==="upi"?`<div class="text-xs text-gray-600">UPI: ${escapeHtml(w.upiId||'')}</div>`:""}
+            <div class="font-bold text-yellow-700">₹${escapeHtml(String(w.amount||0))} (${escapeHtml(w.username||'')})</div>
+            <div class="text-xs text-gray-600">${escapeHtml(w.date||'')}</div>
+            <div class="text-xs text-gray-600">${w.method === 'bank' ? `A/C: ${escapeHtml(w.accountNumber||'')}, IFSC: ${escapeHtml(w.ifscCode||'')}, Name: ${escapeHtml(w.accountName||'')}` : `UPI: ${escapeHtml(w.upiId||'')}`}</div>
           </div>
           <div class="flex flex-col gap-2">
-            <button class="bg-green-500 text-white px-2 py-1 rounded approve-withdrawal" data-id="${w.id}">Approve</button>
-            <button class="bg-red-500 text-white px-2 py-1 rounded reject-withdrawal" data-id="${w.id}">Reject</button>
+            <button class="bg-green-500 text-white px-2 py-1 rounded approve-withdrawal" data-id="${escapeHtml(w.id)}">Approve</button>
+            <button class="bg-red-500 text-white px-2 py-1 rounded reject-withdrawal" data-id="${escapeHtml(w.id)}">Reject</button>
           </div>
         `;
-        list.appendChild(div);
+        listEl.appendChild(div);
       });
 
-      list.querySelectorAll('.approve-withdrawal').forEach(btn => {
+      // handlers
+      listEl.querySelectorAll('.approve-withdrawal').forEach(btn => {
         btn.onclick = async function() {
           const id = this.dataset.id;
-          await db.collection('withdrawalRequests').doc(id).update({ status: 'approved' });
-
-          const wdDoc = await db.collection('withdrawalRequests').doc(id).get();
-          const wd = wdDoc.data();
+          await rdb.ref('withdrawalRequests/' + id + '/status').set('approved');
+          const wdSnap = await rdb.ref('withdrawalRequests/' + id).once('value');
+          const wd = wdSnap.val();
           if (!wd) return;
-
-          const userRef = db.collection('users').doc(wd.userId);
-          const userSnap = await userRef.get();
-          const userData = userSnap.data() || {};
-          await userRef.update({
-            balance: (userData.balance || 0) - Number(wd.amount),
-            withdrawals: (userData.withdrawals || 0) + Number(wd.amount)
+          // debit user balance and increment withdrawals
+          await rdb.ref('users/' + wd.userId).transaction(curr => {
+            if (!curr) return curr;
+            curr.balance = (curr.balance || 0) - Number(wd.amount || 0);
+            curr.withdrawals = (curr.withdrawals || 0) + Number(wd.amount || 0);
+            return curr;
           });
-
-          // Update txn in user doc
-          const userSnap2 = await userRef.get();
-          let txns = userSnap2.data().transactions || [];
-          const txnIdx = txns.findIndex(t => t.requestId === id);
-          if (txnIdx !== -1) {
-            txns[txnIdx].status = 'approved';
-            await userRef.update({ transactions: txns });
-          }
+          // update userTransactions status
+          const txRef = rdb.ref('userTransactions/' + wd.userId);
+          txRef.orderByChild('requestId').equalTo(id).once('value').then(snap => {
+            const txs = snap.val() || {};
+            Object.keys(txs).forEach(k => rdb.ref('userTransactions/' + wd.userId + '/' + k + '/status').set('approved'));
+          });
         };
       });
 
-      list.querySelectorAll('.reject-withdrawal').forEach(btn => {
+      listEl.querySelectorAll('.reject-withdrawal').forEach(btn => {
         btn.onclick = async function() {
           const id = this.dataset.id;
-          await db.collection('withdrawalRequests').doc(id).update({ status: 'rejected' });
-
-          const wdDoc = await db.collection('withdrawalRequests').doc(id).get();
-          const wd = wdDoc.data();
+          await rdb.ref('withdrawalRequests/' + id + '/status').set('rejected');
+          const wdSnap = await rdb.ref('withdrawalRequests/' + id).once('value');
+          const wd = wdSnap.val();
           if (!wd) return;
-
-          const userRef = db.collection('users').doc(wd.userId);
-          const userSnap = await userRef.get();
-          let txns = userSnap.data().transactions || [];
-          const txnIdx = txns.findIndex(t => t.requestId === id);
-          if (txnIdx !== -1) {
-            txns[txnIdx].status = 'rejected';
-            await userRef.update({ transactions: txns });
-          }
+          const txRef = rdb.ref('userTransactions/' + wd.userId);
+          txRef.orderByChild('requestId').equalTo(id).once('value').then(snap => {
+            const txs = snap.val() || {};
+            Object.keys(txs).forEach(k => rdb.ref('userTransactions/' + wd.userId + '/' + k + '/status').set('rejected'));
+          });
         };
       });
     }
 
-    // Render recent transactions table from deposits + withdrawals
-    function renderTransactions(deposits, withdrawals) {
-      // We'll fetch latest 40 entries from both collections (approved/pending) and merge
-      Promise.all([
-        db.collection('depositRequests').orderBy('date', 'desc').limit(20).get(),
-        db.collection('withdrawalRequests').orderBy('date', 'desc').limit(20).get()
-      ]).then(([dSnap, wSnap]) => {
-        const depositsArr = dSnap.docs.map(doc => ({ id: doc.id, ...doc.data(), type: 'deposit' }));
-        const withdrawalsArr = wSnap.docs.map(doc => ({ id: doc.id, ...doc.data(), type: 'withdrawal' }));
-        let allTxs = [...depositsArr, ...withdrawalsArr];
-        // sort by date string (if dates are locale strings it's approximate) — prefer storing timestamp in requests for accurate sorting
-        allTxs.sort((a,b) => new Date(b.date) - new Date(a.date));
-        const tbody = document.getElementById('transactionsTableBody');
-        tbody.innerHTML = '';
-        if (allTxs.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-gray-500">No transactions yet.</td></tr>`;
-          return;
-        }
-        allTxs.slice(0, 40).forEach(t => {
-          const row = document.createElement('tr');
-          row.className = 'border-b hover:bg-gray-50';
-          row.innerHTML = `
-            <td class="py-3 px-4">${escapeHtml(t.id || '')}</td>
-            <td class="py-3 px-4">${escapeHtml(t.username || '')}</td>
-            <td class="py-3 px-4">${escapeHtml(t.type || '')}</td>
-            <td class="py-3 px-4">₹${t.amount || 0}</td>
-            <td class="py-3 px-4">${escapeHtml(t.method || '')}</td>
-            <td class="py-3 px-4">
-              <span class="px-2 py-1 rounded-full text-xs ${
-                t.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                t.status === 'approved' ? 'bg-green-100 text-green-800' :
-                'bg-red-100 text-red-800'
-              }">${escapeHtml(t.status || '')}</span>
-            </td>
-            <td class="py-3 px-4">${escapeHtml(t.date || '')}</td>
-            <td class="py-3 px-4">${escapeHtml(t.utrNumber || '-')}</td>
-            <td class="py-3 px-4">${t.proofUrl ? `<a href="${t.proofUrl}" target="_blank" class="underline text-blue-700">View</a>` : '-'}</td>
-          `;
-          tbody.appendChild(row);
-        });
-      }).catch(err => console.error('Error rendering transactions:', err));
+    // Render transactions table (merge deposits + withdrawals)
+    function renderTransactionsTable() {
+      const tbody = document.getElementById('transactionsTableBody');
+      const deps = Object.keys(depositsCache).map(k => ({ id: k, type: 'deposit', ...depositsCache[k] }));
+      const wds = Object.keys(withdrawalsCache).map(k => ({ id: k, type: 'withdrawal', ...withdrawalsCache[k] }));
+      let all = [...deps, ...wds];
+      // normalize date: if stored as timestamp number or string
+      all.sort((a,b) => {
+        const da = parseDateSortable(a.date);
+        const db = parseDateSortable(b.date);
+        return db - da;
+      });
+      tbody.innerHTML = '';
+      if (all.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-gray-500">No transactions yet.</td></tr>`;
+        return;
+      }
+      all.slice(0, 60).forEach(t => {
+        const row = document.createElement('tr');
+        row.className = 'border-b hover:bg-gray-50';
+        row.innerHTML = `
+          <td class="py-3 px-4">${escapeHtml(t.id)}</td>
+          <td class="py-3 px-4">${escapeHtml(t.username||'')}</td>
+          <td class="py-3 px-4">${escapeHtml(t.type || '')}</td>
+          <td class="py-3 px-4">₹${escapeHtml(String(t.amount || 0))}</td>
+          <td class="py-3 px-4">${escapeHtml(t.method || '')}</td>
+          <td class="py-3 px-4"><span class="px-2 py-1 rounded-full text-xs ${t.status==='pending' ? 'bg-yellow-100 text-yellow-800' : t.status==='approved' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">${escapeHtml(t.status || '')}</span></td>
+          <td class="py-3 px-4">${escapeHtml(String(t.date || ''))}</td>
+          <td class="py-3 px-4">${escapeHtml(t.utrNumber || '-')}</td>
+          <td class="py-3 px-4">${t.proofUrl ? `<a href="${escapeHtml(t.proofUrl)}" target="_blank" class="underline text-blue-700">View</a>` : '-'}</td>
+        `;
+        tbody.appendChild(row);
+      });
     }
 
-    // Update summary counts (totals)
-    async function updateSummaryCounts(users) {
-      // total investments sum from users
-      const totalInvestments = users.reduce((a, u) => a + Number(u.invested || 0), 0);
-      document.getElementById('totalInvestments').textContent = `₹${totalInvestments}`;
-
-      // deposits & withdrawals approved
-      const depositsSnap = await db.collection('depositRequests').where('status', '==', 'approved').get();
-      const withdrawalsSnap = await db.collection('withdrawalRequests').where('status', '==', 'approved').get();
-      const totalDepositsInr = depositsSnap.docs.reduce((a, d) => a + Number(d.data().amount || 0), 0);
-      const totalWithdrawalsInr = withdrawalsSnap.docs.reduce((a, d) => a + Number(d.data().amount || 0), 0);
-      document.getElementById('totalDeposits').textContent = `₹${totalDepositsInr}`;
-      document.getElementById('totalWithdrawals').textContent = `₹${totalWithdrawalsInr}`;
-      document.getElementById('totalUsers').textContent = users.length;
+    // Utility to parse various date types into sortable number
+    function parseDateSortable(d) {
+      if (!d) return 0;
+      // if numeric timestamp
+      if (typeof d === 'number') return d;
+      // if firebase ServerValue or object with seconds
+      if (typeof d === 'object' && d.seconds) return d.seconds * 1000;
+      // else try Date parse
+      const parsed = Date.parse(d);
+      return isNaN(parsed) ? 0 : parsed;
     }
 
-    // Utility: escape text to avoid injecting HTML
+    // Simple escape
     function escapeHtml(str) {
-      if (!str && str !== 0) return '';
+      if (str === undefined || str === null) return '';
       return String(str)
         .replace(/&/g, '&amp;')
         .replace(/"/g, '&quot;')
@@ -601,12 +750,28 @@
         .replace(/>/g, '&gt;');
     }
 
-    // Initial render functions may be called when realtime updates come in
-    // But call transactions render periodically to ensure table is populated
-    setInterval(() => {
-      renderTransactions();
-    }, 20 * 1000);
+    // initial render functions (called by listeners)
+   // placeholder overwritten above by actual function declaration
 
+    // Small guard: ensure functions exist in scope (they already do)
+    // Start with an initial fetch in case listeners are not yet triggered
+    function initialFetch() {
+      rdb.ref('users').once('value').then(s => { usersCache = s.val() || {}; renderUsersTable(); renderSummaryCounts(); });
+      rdb.ref('presence').once('value').then(s => { presenceCache = s.val() || {}; renderPresenceSummary(); renderUsersTable(); });
+      rdb.ref('depositRequests').once('value').then(s => { depositsCache = s.val() || {}; renderPendingDeposits(); renderTransactionsTable(); renderSummaryCounts(); });
+      rdb.ref('withdrawalRequests').once('value').then(s => { withdrawalsCache = s.val() || {}; renderPendingWithdrawals(); renderTransactionsTable(); renderSummaryCounts(); });
+      rdb.ref('investments').once('value').then(s => { investmentsCache = s.val() || {}; renderSummaryCounts(); });
+    }
+
+    // ensure our renderPendingDeposits & renderPendingWithdrawals functions are the ones above (they are)
+    // but if any scoping issues occur, call fetchOnceAndRenderAll using startRealtimeListeners' initial fetch
+
+    // Call initial fetch (defensive)
+    // (will be repeated when admin logs in and listeners attach)
+    // initialFetch();
+
+    // To keep UI responsive, attach a small interval to refresh transactions table every 10s
+    setInterval(() => renderTransactionsTable(), 10_000);
   </script>
 </body>
 </html>
