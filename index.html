@@ -83,7 +83,7 @@
         <div class="flex justify-between items-center">
           <div>
             <p class="text-gray-500">Total Deposits</p>
-            <h3 class="text-2xl font-bold" id="totalDeposits">₹0</h3>
+            <h3 class="text-2xl font-bold text-green-600" id="totalDeposits">₹0</h3>
           </div>
           <div class="bg-green-100 p-3 rounded-full">
             <i class="fas fa-money-bill-wave text-green-500"></i>
@@ -94,7 +94,7 @@
         <div class="flex justify-between items-center">
           <div>
             <p class="text-gray-500">Total Withdrawals</p>
-            <h3 class="text-2xl font-bold" id="totalWithdrawals">₹0</h3>
+            <h3 class="text-2xl font-bold text-green-600" id="totalWithdrawals">₹0</h3>
           </div>
           <div class="bg-red-100 p-3 rounded-full">
             <i class="fas fa-wallet text-red-500"></i>
@@ -105,7 +105,7 @@
         <div class="flex justify-between items-center">
           <div>
             <p class="text-gray-500">Total Investments</p>
-            <h3 class="text-2xl font-bold" id="totalInvestments">₹0</h3>
+            <h3 class="text-2xl font-bold text-green-600" id="totalInvestments">₹0</h3>
           </div>
           <div class="bg-purple-100 p-3 rounded-full">
             <i class="fas fa-chart-line text-purple-500"></i>
@@ -155,7 +155,7 @@
           <thead>
             <tr class="border-b">
               <th class="py-2 px-4 text-left">ID</th>
-              <th class="py-2 px-4 text-left">User</th>
+              <th class="py-2 px-4 text-left">Username</th>
               <th class="py-2 px-4 text-left">Email</th>
               <th class="py-2 px-4 text-left">Mobile</th>
               <th class="py-2 px-4 text-left">Online</th>
@@ -238,6 +238,7 @@
     let depositsRef = null;
     let withdrawalsRef = null;
     let investmentsRef = null;
+    let transactionsRef = null;
 
     // In-memory caches
     let usersCache = {};
@@ -245,6 +246,7 @@
     let depositsCache = {};
     let withdrawalsCache = {};
     let investmentsCache = {};
+    let transactionsCache = {};
 
     const rdb = firebase.database();
 
@@ -349,6 +351,16 @@
         console.error("❌ Error fetching investments:", error);
       });
 
+      // Transactions
+      transactionsRef = rdb.ref('userTransactions');
+      transactionsRef.on('value', snap => {
+        transactionsCache = snap.val() || {};
+        console.log('📊 Transactions cache updated:', transactionsCache);
+        renderTransactionsTable();
+      }, error => {
+        console.error("❌ Error fetching transactions:", error);
+      });
+
       // Initial fetch
       fetchOnceAndRenderAll();
     }
@@ -360,11 +372,13 @@
       if (depositsRef) depositsRef.off();
       if (withdrawalsRef) withdrawalsRef.off();
       if (investmentsRef) investmentsRef.off();
+      if (transactionsRef) transactionsRef.off();
       usersCache = {};
       presenceCache = {};
       depositsCache = {};
       withdrawalsCache = {};
       investmentsCache = {};
+      transactionsCache = {};
       document.getElementById('usersTableBody').innerHTML = '<tr><td colspan="12" class="text-center py-4 text-gray-500">Realtime stopped.</td></tr>';
       document.getElementById('pendingDepositsList').innerHTML = '<p class="text-gray-500 text-center py-4">Realtime stopped.</p>';
       document.getElementById('pendingWithdrawalsList').innerHTML = '<p class="text-gray-500 text-center py-4">Realtime stopped.</p>';
@@ -412,6 +426,11 @@
         console.log('📊 Investments Cache:', investmentsCache);
         renderSummaryCounts();
       }).catch(e => console.error("❌ Error fetching investments once:", e));
+      rdb.ref('userTransactions').once('value').then(s => {
+        transactionsCache = s.val() || {};
+        console.log('📊 Transactions Cache:', transactionsCache);
+        renderTransactionsTable();
+      }).catch(e => console.error("❌ Error fetching transactions once:", e));
     }
 
     function renderSummaryCounts() {
@@ -421,15 +440,15 @@
 
       const depositsArr = Object.keys(depositsCache).map(k => ({ id: k, ...depositsCache[k] }));
       const totalDeposits = depositsArr.filter(d => d.status === 'approved').reduce((a, d) => a + Number(d.amount || 0), 0);
-      document.getElementById('totalDeposits').textContent = `₹${totalDeposits}`;
+      document.getElementById('totalDeposits').textContent = `₹${totalDeposits.toLocaleString('en-IN')}`;
 
       const wArr = Object.keys(withdrawalsCache).map(k => ({ id: k, ...withdrawalsCache[k] }));
       const totalWithdrawals = wArr.filter(w => w.status === 'approved').reduce((a, w) => a + Number(w.amount || 0), 0);
-      document.getElementById('totalWithdrawals').textContent = `₹${totalWithdrawals}`;
+      document.getElementById('totalWithdrawals').textContent = `₹${totalWithdrawals.toLocaleString('en-IN')}`;
 
       const invArr = Object.keys(investmentsCache).map(k => ({ id: k, ...investmentsCache[k] }));
       const totalInvested = invArr.reduce((a, i) => a + Number(i.amount || 0), 0);
-      document.getElementById('totalInvestments').textContent = `₹${totalInvested}`;
+      document.getElementById('totalInvestments').textContent = `₹${totalInvested.toLocaleString('en-IN')}`;
     }
 
     function renderPresenceSummary() {
@@ -462,28 +481,23 @@
         const row = document.createElement('tr');
         row.className = 'border-b hover:bg-gray-50';
         row.innerHTML = `
-          <td class="py-3 px-4">${escapeHtml(user.id)}</td>
-          <td class="py-3 px-4">
-            <div class="flex items-center space-x-2">
-              <img src="${escapeHtml(user.profileImage || 'https://via.placeholder.com/32')}" alt="${escapeHtml(user.username || '')}" class="w-8 h-8 rounded-full">
-              <span>${escapeHtml(user.username || '')}</span>
-            </div>
-          </td>
-          <td class="py-3 px-4">${escapeHtml(user.email || '')}</td>
-          <td class="py-3 px-4">${escapeHtml(user.mobile || '')}</td>
+          <td class="py-3 px-4 text-xs">${escapeHtml(user.id)}</td>
+          <td class="py-3 px-4 font-medium">${escapeHtml(user.username || 'N/A')}</td>
+          <td class="py-3 px-4">${escapeHtml(user.email || 'N/A')}</td>
+          <td class="py-3 px-4">${escapeHtml(user.mobile || 'N/A')}</td>
           <td class="py-3 px-4">
             <span class="px-2 py-1 rounded-full text-xs ${isOnline ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}">
               ${isOnline ? 'Online' : 'Offline'}
             </span>
             <div class="text-xs text-gray-500 mt-1">${escapeHtml(String(lastSeenDisplay))}</div>
           </td>
-          <td class="py-3 px-4">₹${escapeHtml(String(user.balance || 0))}</td>
-          <td class="py-3 px-4">₹${escapeHtml(String(user.deposits || 0))}</td>
-          <td class="py-3 px-4">₹${escapeHtml(String(user.withdrawals || 0))}</td>
-          <td class="py-3 px-4">₹${escapeHtml(String(user.invested || 0))}</td>
+          <td class="py-3 px-4"><span class="font-bold text-green-600">₹${escapeHtml(String(user.balance || 0))}</span></td>
+          <td class="py-3 px-4"><span class="font-bold text-green-600">₹${escapeHtml(String(user.deposits || 0))}</span></td>
+          <td class="py-3 px-4"><span class="font-bold text-green-600">₹${escapeHtml(String(user.withdrawals || 0))}</span></td>
+          <td class="py-3 px-4"><span class="font-bold text-green-600">₹${escapeHtml(String(user.invested || 0))}</span></td>
           <td class="py-3 px-4">${escapeHtml(String(user.referralsCount || 0))}</td>
           <td class="py-3 px-4">
-            <span class="px-2 py-1 rounded-full text-xs ${user.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+            <span class="px-2 py-1 rounded-full text-xs ${user.status === 'active' ? 'bg-green-100 text-green-800' : user.status === 'suspended' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}">
               ${escapeHtml(user.status || 'active')}
             </span>
           </td>
@@ -502,19 +516,19 @@
           const snap = await rdb.ref('users/' + uid).once('value');
           const su = snap.val() || {};
           document.getElementById('detailContent').innerHTML = `
-            <p><strong>Username:</strong> ${escapeHtml(su.username || '')}</p>
-            <p><strong>Email:</strong> ${escapeHtml(su.email || '')}</p>
-            <p><strong>Mobile:</strong> ${escapeHtml(su.mobile || '-')}</p>
-            <p><strong>Balance:</strong> ₹${escapeHtml(String(su.balance || 0))}</p>
-            <p><strong>Deposits:</strong> ₹${escapeHtml(String(su.deposits || 0))}</p>
-            <p><strong>Withdrawals:</strong> ₹${escapeHtml(String(su.withdrawals || 0))}</p>
-            <p><strong>Invested:</strong> ₹${escapeHtml(String(su.invested || 0))}</p>
-            <p><strong>Referral Earnings:</strong> ₹${escapeHtml(String(su.referralEarnings || 0))}</p>
+            <p><strong>Username:</strong> ${escapeHtml(su.username || 'N/A')}</p>
+            <p><strong>Email:</strong> ${escapeHtml(su.email || 'N/A')}</p>
+            <p><strong>Mobile:</strong> ${escapeHtml(su.mobile || 'N/A')}</p>
+            <p><strong>Balance:</strong> <span class="font-bold text-green-600">₹${escapeHtml(String(su.balance || 0))}</span></p>
+            <p><strong>Deposits:</strong> <span class="font-bold text-green-600">₹${escapeHtml(String(su.deposits || 0))}</span></p>
+            <p><strong>Withdrawals:</strong> <span class="font-bold text-green-600">₹${escapeHtml(String(su.withdrawals || 0))}</span></p>
+            <p><strong>Invested:</strong> <span class="font-bold text-green-600">₹${escapeHtml(String(su.invested || 0))}</span></p>
+            <p><strong>Referral Earnings:</strong> <span class="font-bold text-green-600">₹${escapeHtml(String(su.referralEarnings || 0))}</span></p>
             <p><strong>Referrals Count:</strong> ${escapeHtml(String(su.referralsCount || 0))}</p>
             <p><strong>Has Deposited:</strong> ${su.hasDeposited ? 'Yes' : 'No'}</p>
-            <p><strong>Referred By:</strong> ${escapeHtml(su.referralBy || '-')}</p>
-            <p><strong>Last Activity:</strong> ${escapeHtml(su.lastActivity || '-')}</p>
-            <p><strong>Last Seen:</strong> ${su.lastSeen ? new Date(su.lastSeen).toLocaleString() : '-'}</p>
+            <p><strong>Referred By:</strong> ${escapeHtml(su.referralBy || 'N/A')}</p>
+            <p><strong>Last Activity:</strong> ${escapeHtml(su.lastActivity || 'N/A')}</p>
+            <p><strong>Last Seen:</strong> ${su.lastSeen ? new Date(su.lastSeen).toLocaleString() : 'N/A'}</p>
           `;
           document.getElementById('detailModal').classList.remove('hidden');
         };
@@ -538,9 +552,9 @@
         div.className = 'flex items-center justify-between bg-yellow-50 rounded p-3';
         div.innerHTML = `
           <div>
-            <div class="font-bold text-yellow-700">₹${escapeHtml(String(d.amount || 0))} (${escapeHtml(d.username || '')})</div>
-            <div class="text-xs text-gray-600">Date: ${escapeHtml(d.date || '')} <br>UTR: <span class="font-mono">${escapeHtml(d.utrNumber || '')}</span></div>
-            <div class="text-xs text-gray-600 mt-1">Screenshot: ${d.proofUrl ? `<a href="${escapeHtml(d.proofUrl)}" target="_blank" class="underline text-blue-700">View</a>` : '-'}</div>
+            <div class="font-bold text-yellow-700"><span class="font-bold text-green-600">₹${escapeHtml(String(d.amount || 0))}</span> (${escapeHtml(d.username || 'N/A')})</div>
+            <div class="text-xs text-gray-600">Date: ${escapeHtml(d.date || 'N/A')} <br>UTR: <span class="font-mono">${escapeHtml(d.utrNumber || 'N/A')}</span></div>
+            <div class="text-xs text-gray-600 mt-1">Screenshot: ${d.proofUrl ? `<a href="${escapeHtml(d.proofUrl)}" target="_blank" class="underline text-blue-700">View</a>` : 'N/A'}</div>
           </div>
           <div class="flex flex-col gap-2">
             <button class="bg-green-500 text-white px-2 py-1 rounded approve-deposit" data-id="${escapeHtml(d.id)}">Approve</button>
@@ -627,9 +641,9 @@
         div.className = 'flex items-center justify-between bg-yellow-50 rounded p-3';
         div.innerHTML = `
           <div>
-            <div class="font-bold text-yellow-700">₹${escapeHtml(String(w.amount || 0))} (${escapeHtml(w.username || '')})</div>
-            <div class="text-xs text-gray-600">${escapeHtml(w.date || '')}</div>
-            <div class="text-xs text-gray-600">${w.method === 'bank' ? `A/C: ${escapeHtml(w.accountNumber || '')}, IFSC: ${escapeHtml(w.ifscCode || '')}, Name: ${escapeHtml(w.accountName || '')}` : `UPI: ${escapeHtml(w.upiId || '')}`}</div>
+            <div class="font-bold text-yellow-700"><span class="font-bold text-green-600">₹${escapeHtml(String(w.amount || 0))}</span> (${escapeHtml(w.username || 'N/A')})</div>
+            <div class="text-xs text-gray-600">${escapeHtml(w.date || 'N/A')}</div>
+            <div class="text-xs text-gray-600">${w.method === 'bank' ? `A/C: ${escapeHtml(w.accountNumber || 'N/A')}, IFSC: ${escapeHtml(w.ifscCode || 'N/A')}, Name: ${escapeHtml(w.accountName || 'N/A')}` : `UPI: ${escapeHtml(w.upiId || 'N/A')}`}</div>
           </div>
           <div class="flex flex-col gap-2">
             <button class="bg-green-500 text-white px-2 py-1 rounded approve-withdrawal" data-id="${escapeHtml(w.id)}">Approve</button>
@@ -678,57 +692,57 @@
 
     function renderTransactionsTable() {
       const tbody = document.getElementById('transactionsTableBody');
-      const deps = Object.keys(depositsCache).map(k => ({ id: k, type: 'deposit', ...depositsCache[k] }));
-      const wds = Object.keys(withdrawalsCache).map(k => ({ id: k, type: 'withdrawal', ...withdrawalsCache[k] }));
-      let all = [...deps, ...wds];
-      all.sort((a, b) => {
-        const da = parseDateSortable(a.date);
-        const db = parseDateSortable(b.date);
-        return db - da;
-      });
       tbody.innerHTML = '';
-      if (all.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-gray-500">No transactions yet.</td></tr>`;
+      const allDeposits = Object.keys(depositsCache).map(k => ({ id: k, ...depositsCache[k], type: 'deposit' }));
+      const allWithdrawals = Object.keys(withdrawalsCache).map(k => ({ id: k, ...withdrawalsCache[k], type: 'withdrawal' }));
+      const allTxs = [...allDeposits, ...allWithdrawals];
+      allTxs.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const recentTxs = allTxs.slice(0, 20);
+
+      if (recentTxs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-gray-500">No transactions found.</td></tr>';
         return;
       }
-      all.slice(0, 60).forEach(t => {
+
+      recentTxs.forEach(tx => {
+        const isApproved = tx.status === 'approved';
+        const isRejected = tx.status === 'rejected';
+        const amountClass = isApproved ? 'font-bold text-green-600' : isRejected ? 'font-bold text-red-600' : 'font-bold text-yellow-600';
+        
         const row = document.createElement('tr');
         row.className = 'border-b hover:bg-gray-50';
         row.innerHTML = `
-          <td class="py-3 px-4">${escapeHtml(t.id)}</td>
-          <td class="py-3 px-4">${escapeHtml(t.username || '')}</td>
-          <td class="py-3 px-4">${escapeHtml(t.type || '')}</td>
-          <td class="py-3 px-4">₹${escapeHtml(String(t.amount || 0))}</td>
-          <td class="py-3 px-4">${escapeHtml(t.method || '')}</td>
-          <td class="py-3 px-4"><span class="px-2 py-1 rounded-full text-xs ${t.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : t.status === 'approved' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">${escapeHtml(t.status || '')}</span></td>
-          <td class="py-3 px-4">${escapeHtml(String(t.date || ''))}</td>
-          <td class="py-3 px-4">${escapeHtml(t.utrNumber || '-')}</td>
-          <td class="py-3 px-4">${t.proofUrl ? `<a href="${escapeHtml(t.proofUrl)}" target="_blank" class="underline text-blue-700">View</a>` : '-'}</td>
+          <td class="py-3 px-4 text-xs">${escapeHtml(tx.id)}</td>
+          <td class="py-3 px-4">${escapeHtml(tx.username || 'N/A')}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-1 rounded-full text-xs ${tx.type === 'deposit' ? 'bg-blue-100 text-blue-800' : 'bg-orange-100 text-orange-800'}">
+              ${escapeHtml(tx.type)}
+            </span>
+          </td>
+          <td class="py-3 px-4"><span class="${amountClass}">₹${escapeHtml(String(tx.amount || 0))}</span></td>
+          <td class="py-3 px-4">${escapeHtml(tx.method || 'N/A')}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-1 rounded-full text-xs ${isApproved ? 'bg-green-100 text-green-800' : isRejected ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}">
+              ${escapeHtml(tx.status || 'pending')}
+            </span>
+          </td>
+          <td class="py-3 px-4">${escapeHtml(tx.date || 'N/A')}</td>
+          <td class="py-3 px-4">${escapeHtml(tx.utrNumber || 'N/A')}</td>
+          <td class="py-3 px-4">${tx.proofUrl ? `<a href="${escapeHtml(tx.proofUrl)}" target="_blank" class="underline text-blue-700">View</a>` : 'N/A'}</td>
         `;
         tbody.appendChild(row);
       });
     }
 
-    function parseDateSortable(d) {
-      if (!d) return 0;
-      if (typeof d === 'number') return d;
-      if (typeof d === 'object' && d.seconds) return d.seconds * 1000;
-      const parsed = Date.parse(d);
-      return isNaN(parsed) ? 0 : parsed;
+    function escapeHtml(unsafe) {
+      if (unsafe === null || unsafe === undefined) return '';
+      return String(unsafe)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
     }
-
-    function escapeHtml(str) {
-      if (str === undefined || str === null) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-    }
-
-    // Periodic refresh for transactions table
-    setInterval(() => renderTransactionsTable(), 10_000);
   </script>
 </body>
 </html>
